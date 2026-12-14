@@ -2,6 +2,9 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: feast-job
+  # Runs in the redis namespace so it can read the Redis password from the
+  # redis-deployment secret (secretKeyRef only works within one namespace)
+  namespace: redis
 spec:
   template:
     spec:
@@ -17,6 +20,11 @@ spec:
         - name: FEAST_S3_ENDPOINT_URL  # Replace with your environment variable name
           value: "http://minio-service.kubeflow.svc.cluster.local:9000"  
         - name: AWS_ENDPOINT_URL  # Replace with your environment variable name
-          value: "http://minio-service.kubeflow.svc.cluster.local:9000"  
+          value: "http://minio-service.kubeflow.svc.cluster.local:9000"
+        - name: REDIS_PASSWORD  # Read by feature_store.yaml
+          valueFrom:
+            secretKeyRef:
+              name: redis-deployment
+              key: redis-password
       restartPolicy: Never
   backoffLimit: 4

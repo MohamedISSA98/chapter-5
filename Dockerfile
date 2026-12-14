@@ -1,13 +1,19 @@
-FROM python:3.10-slim-buster
+FROM python:3.10-slim-bookworm
+COPY --from=ghcr.io/astral-sh/uv:0.11.14 /uv /bin/uv
 WORKDIR /app
 RUN apt-get update && \
     apt-get install --no-install-recommends -y \
     build-essential \
-    && apt-get clean && rm -rf /tmp/* /var/tmp/*
+    && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-COPY requirements.txt /app/requirements.txt
-RUN pip3 install --upgrade pip
-RUN pip3 install --no-cache-dir -r requirements.txt
+# Install the locked dependencies into /app/.venv using the image's own Python
+ENV UV_PYTHON_DOWNLOADS=never \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+COPY pyproject.toml uv.lock /app/
+RUN uv sync --frozen --no-dev --no-install-project
 
-ENV PYTHONPATH "/app"
-COPY . /app 
+# Put the venv first on PATH so the components' `python3` uses it
+ENV PATH="/app/.venv/bin:$PATH"
+ENV PYTHONPATH="/app"
+COPY . /app
