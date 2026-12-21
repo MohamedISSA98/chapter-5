@@ -24,7 +24,7 @@ outputs:
 
 implementation:
   container:
-    image: 'varunmallya/run-inference:latest' 
+    image: 'medissa44/run-inference:latest' 
     command:
     - python3
     - /app/src/run_inference/run_inference.py

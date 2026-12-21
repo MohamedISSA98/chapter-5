@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Income pipeline workflow</title>
+<meta name="claude:search" content="A detailed, commented diagram of a batch inference pipeline on Kubeflow. It follows four steps (read data, retrieve features, run inference, write data) and shows what is prepared once, which MinIO bucket or MLflow record each step uses, and what passes between steps. Each step has a plain-language comment with its parameters and what makes it fail. White page, dark ink, blue storage and red data path.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mute:light-dark(#555b66,#a3aab6);
+--line:light-dark(#d9dce2,#2a2f39);--soft:light-dark(#f3f5f8,#1a1f27);
+--red:light-dark(#c1121f,#ff6a72);--blue:light-dark(#0b4f8a,#6cb2f0);
+--bluesoft:light-dark(#e6eff8,#13263a);--redsoft:light-dark(#fbe9ea,#3a1518)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Literata,Georgia,serif;overflow-x:clip}
+h1,h2{font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px)}
+h2{font-size:23px;line-height:1.2;margin-bottom:10px}
+p{margin:0 0 12px;max-width:66ch}
+code{font:14px "JetBrains Mono",ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.band{padding-block:clamp(26px,3.5vw,48px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1270px;margin:0 auto}
+header p{font-size:19px;color:var(--mute);margin:14px 0 0}
+.step{display:grid;grid-template-columns:minmax(0,1fr);gap:8px 40px}
+.fig{overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:660px;max-width:860px;height:auto}
+.note{padding:6px 0 36px}
+dl{margin:0;display:grid;gap:10px;font-size:16px}
+dt{font-weight:600}
+dd{margin:0}
+dd code{display:block}
+dd.fail{color:var(--red)}
+.end{background:var(--soft);border-top:1px solid var(--line)}
+.end .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:28px 40px}
+.end p{margin:0}
+@media(min-width:1180px){.step{grid-template-columns:860px minmax(0,1fr)}.note{padding:20px 0 44px}.first .note{padding-top:52px}
+.fig{display:flex;flex-direction:column}.fig svg{flex:none}.step:not(:last-child) .fig::after{content:"";flex:1;width:3px;margin-left:753.5px;background:var(--red)}}
+
+svg text{font:16px Literata,Georgia,serif;fill:var(--ink)}
+svg .h{font-weight:600;font-size:17px}
+svg .col{font-size:16px;fill:var(--mute)}
+svg .s{font-size:15px;fill:var(--mute)}
+svg .m{font:14px "JetBrains Mono",ui-monospace,Consolas,monospace}
+svg .w{fill:var(--bg)}
+svg .lab{font-size:15px;text-anchor:middle}
+.prep{fill:var(--bg);stroke:var(--mute);stroke-width:1.5;stroke-dasharray:5 4}
+.bucket{fill:var(--bluesoft);stroke:var(--blue);stroke-width:1.5}
+.ml{fill:var(--soft);stroke:var(--ink);stroke-width:1.5}
+.file{fill:var(--bg);stroke:var(--line)}
+.pod{fill:var(--ink)}
+.once{stroke:var(--mute);stroke-width:1.75;stroke-dasharray:5 4;fill:none;marker-end:url(#g)}
+.read{stroke:var(--blue);stroke-width:2;fill:none;marker-end:url(#b)}
+.flow{stroke:var(--red);stroke-width:3;fill:none;marker-end:url(#r)}
+.tail{stroke:var(--red);stroke-width:3;fill:none}
+.pass{fill:var(--redsoft);stroke:var(--red);stroke-width:1.5}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:20px"><div class="wrap">
+<h1>From a list of users to income predictions</h1>
+<p>Read the diagram from top to bottom. Follow the red line: it is the table that travels through the four steps. Dashed parts are prepared once. Everything else happens each time you run the pipeline.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+
+<section class="step first">
+<div class="fig">
+<svg viewBox="0 -46 860 296" role="img" aria-label="Step 1. You upload entity_df.parquet to the feature-data-sets bucket. The read data step reads it and passes a users table to step 2 through the mlpipeline bucket.">
+<defs>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mute)"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--blue)"/></marker>
+<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--red)"/></marker>
+</defs>
+<text class="col" x="2" y="-16">Prepared once</text>
+<text class="col" x="262" y="-16">Kept in the cluster</text>
+<text class="col" x="650" y="-16">Pipeline steps</text>
+<rect class="prep" x="1" y="64" width="188" height="62" rx="6"/>
+<text class="h" x="16" y="90">You upload</text><text class="s" x="16" y="112">the list of users</text>
+<path class="once" d="M190 95H260"/>
+<rect class="bucket" x="262" y="20" width="270" height="106" rx="6"/>
+<text class="h" x="276" y="46">feature-data-sets</text><text class="s" x="518" y="46" text-anchor="end">bucket</text>
+<rect class="file" x="274" y="80" width="246" height="30" rx="4"/><text class="m" x="284" y="100">entity_df.parquet</text>
+<path class="read" d="M534 95H648"/><text class="lab" x="590" y="85">users</text>
+<rect class="pod" x="650" y="20" width="210" height="106" rx="6"/>
+<text class="h w" x="666" y="48">1. Read data</text><text class="m w" x="666" y="70">read_data.py</text>
+<text class="w" x="666" y="100">downloads the file</text>
+<path class="tail" d="M755 126V156"/>
+<rect class="pass" x="650" y="156" width="210" height="52" rx="26"/>
+<text class="h" x="755" y="179" text-anchor="middle">users table</text><text class="s" x="755" y="198" text-anchor="middle">via mlpipeline bucket</text>
+<path class="tail" d="M755 208V250"/>
+</svg></div>
+<div class="note">
+<h2>1. Get the list of users</h2>
+<p>The file says who to predict for. It has only two columns, <code>user_id</code> and <code>event_timestamp</code>, and no information about the people yet.</p>
+<dl>
+<div><dt>You pass</dt><dd><code>entity_df_bucket</code><code>entity_df_filename</code></dd></div>
+<div><dt>It fails if</dt><dd class="fail">the file isn't in the bucket</dd></div>
+</dl></div>
+</section>
+
+<section class="step">
+<div class="fig">
+<svg viewBox="0 -26 860 488" role="img" aria-label="Step 2. Retrieve features reads the settings and the catalog from feature-registry, then the feature files from feature-data-sets, and passes a features table to step 3.">
+<path class="flow" d="M755 -26V2"/>
+<rect class="prep" x="1" y="20" width="188" height="62" rx="6"/>
+<text class="h" x="16" y="46">You upload</text><text class="s" x="16" y="68">the settings file</text>
+<path class="once" d="M190 51H226V95H260"/>
+<rect class="prep" x="1" y="102" width="188" height="62" rx="6"/>
+<text class="h" x="16" y="128">feast-job</text><text class="s" x="16" y="150">writes the catalog</text>
+<path class="once" d="M190 133H260"/>
+<rect class="bucket" x="262" y="20" width="270" height="144" rx="6"/>
+<text class="h" x="276" y="46">feature-registry</text><text class="s" x="518" y="46" text-anchor="end">bucket</text>
+<rect class="file" x="274" y="80" width="246" height="30" rx="4"/><text class="m" x="284" y="100">feature_store.yaml</text>
+<rect class="file" x="274" y="118" width="246" height="30" rx="4"/><text class="m" x="284" y="138">registry.db</text>
+<rect class="prep" x="1" y="242" width="188" height="62" rx="6"/>
+<text class="h" x="16" y="268">Chapter 4</text><text class="s" x="16" y="290">uploads the features</text>
+<path class="once" d="M190 273H260"/>
+<rect class="bucket" x="262" y="184" width="270" height="156" rx="6"/>
+<text class="h" x="276" y="208">feature-data-sets</text><text class="s" x="518" y="208" text-anchor="end">bucket</text>
+<rect class="file" x="274" y="222" width="246" height="30" rx="4"/><text class="m" x="281" y="242" textLength="232" lengthAdjust="spacingAndGlyphs">demographic_features.parquet</text>
+<rect class="file" x="274" y="258" width="246" height="30" rx="4"/><text class="m" x="281" y="278" textLength="232" lengthAdjust="spacingAndGlyphs">relationship_features.parquet</text>
+<rect class="file" x="274" y="294" width="246" height="30" rx="4"/><text class="m" x="281" y="314" textLength="232" lengthAdjust="spacingAndGlyphs">occupational_features.parquet</text>
+<path class="read" d="M534 95H648"/><text class="lab" x="590" y="86">settings</text>
+<path class="read" d="M534 133H648"/><text class="lab" x="590" y="124">catalog</text>
+<path class="read" d="M534 273H648"/><text class="lab" x="590" y="264">values</text>
+<rect class="pod" x="650" y="4" width="210" height="336" rx="6"/>
+<text class="h w" x="666" y="34">2. Retrieve features</text><text class="m w" x="666" y="56">retrieve_features.py</text>
+<text class="w" x="666" y="100">where is the catalog?</text>
+<text class="w" x="666" y="138">where are the files?</text>
+<text class="w" x="666" y="256">Feast finds the values</text><text class="w" x="666" y="278">for each user, at each</text><text class="w" x="666" y="300">user's date</text>
+<path class="tail" d="M755 340V368"/>
+<rect class="pass" x="650" y="368" width="210" height="52" rx="26"/>
+<text class="h" x="755" y="391" text-anchor="middle">features table</text><text class="s" x="755" y="410" text-anchor="middle">via mlpipeline bucket</text>
+<path class="tail" d="M755 420V462"/>
+</svg></div>
+<div class="note">
+<h2>2. Add what we know about them</h2>
+<p>Feast is a Python library running inside this step, not a separate server. It opens three things in order: the settings, the catalog, then the data.</p>
+<p>The catalog holds no values. It only says which features exist and which file each one is in.</p>
+<dl>
+<div><dt>You pass</dt><dd><code>feature_store_bucket_name</code><code>feature_store_config_file_name</code><code>feature_list</code></dd></div>
+<div><dt>How to write a feature</dt><dd>Write the view, a colon, then the feature:<code>occupation:Education</code>Put commas between features, with no spaces.</dd></div>
+<div><dt>It fails if</dt><dd class="fail">the settings file or the catalog is missing, or the catalog holds an address that only works on your laptop</dd></div>
+</dl></div>
+</section>
+
+<section class="step">
+<div class="fig">
+<svg viewBox="0 -26 860 454" role="img" aria-label="Step 3. Run inference asks MLflow which model is in Production, downloads the model and column list from the mlflow-artifacts bucket, and passes a predictions table to step 4.">
+<path class="flow" d="M755 -26V2"/>
+<rect class="prep" x="1" y="83" width="188" height="62" rx="6"/>
+<text class="h" x="16" y="109">Training notebook</text><text class="s" x="16" y="131">registers the model</text>
+<path class="once" d="M190 114H260"/><path class="once" d="M95 146V255H260"/>
+<rect class="ml" x="262" y="20" width="270" height="144" rx="6"/>
+<text class="h" x="276" y="46">MLflow</text><text class="s" x="518" y="46" text-anchor="end">service</text>
+<rect class="file" x="274" y="80" width="246" height="30" rx="4"/><text class="m" x="284" y="100">random-forest-classifier</text>
+<rect class="file" x="274" y="118" width="246" height="30" rx="4"/><text class="m" x="284" y="138">stage: Production</text>
+<rect class="bucket" x="262" y="184" width="270" height="120" rx="6"/>
+<text class="h" x="276" y="208">mlflow-artifacts</text><text class="s" x="518" y="208" text-anchor="end">bucket</text>
+<rect class="file" x="274" y="222" width="246" height="30" rx="4"/><text class="m" x="284" y="242">the trained model</text>
+<rect class="file" x="274" y="258" width="246" height="30" rx="4"/><text class="m" x="284" y="278">column_list.pkl</text>
+<path class="read" d="M534 114H648" style="marker-start:url(#b)"/><text class="lab" x="591" y="104">which model?</text>
+<path class="read" d="M534 237H648"/><text class="lab" x="590" y="228">model</text>
+<path class="read" d="M534 273H648"/><text class="lab" x="590" y="264">columns</text>
+<rect class="pod" x="650" y="4" width="210" height="300" rx="6"/>
+<text class="h w" x="666" y="34">3. Run inference</text><text class="m w" x="666" y="56">run_inference.py</text>
+<text class="w" x="666" y="119">finds the right model</text>
+<text class="w" x="666" y="242">loads it</text>
+<text class="w" x="666" y="271">orders the columns,</text><text class="w" x="666" y="290">then predicts</text>
+<path class="tail" d="M755 304V332"/>
+<rect class="pass" x="650" y="332" width="210" height="52" rx="26"/>
+<text class="h" x="755" y="355" text-anchor="middle">predictions table</text><text class="s" x="755" y="374" text-anchor="middle">via mlpipeline bucket</text>
+<path class="tail" d="M755 384V428"/>
+</svg></div>
+<div class="note">
+<h2>3. Predict each user's income class</h2>
+<p>The book calls this box "Retrieve model from MLflow", but it also makes the predictions. MLflow answers "which model?". The model's files come from storage.</p>
+<p>The model needs the same columns, in the same order, as during training. <code>column_list.pkl</code> holds that list.</p>
+<dl>
+<div><dt>You pass</dt><dd><code>model_name</code><code>model_type</code><code>model_stage</code><code>mlflow_host</code></dd></div>
+<div><dt>It fails if</dt><dd class="fail">no model has the stage you asked for</dd></div>
+</dl></div>
+</section>
+
+<section class="step">
+<div class="fig">
+<svg viewBox="0 -26 860 176" role="img" aria-label="Step 4. Write data saves the result file in the inference-datasets bucket, which you created beforehand.">
+<path class="flow" d="M755 -26V2"/>
+<rect class="prep" x="1" y="64" width="188" height="62" rx="6"/>
+<text class="h" x="16" y="90">You create</text><text class="s" x="16" y="112">the empty bucket</text>
+<path class="once" d="M190 95H260"/>
+<rect class="bucket" x="262" y="20" width="270" height="106" rx="6"/>
+<text class="h" x="276" y="46">inference-datasets</text><text class="s" x="518" y="46" text-anchor="end">bucket</text>
+<rect class="file" x="274" y="80" width="246" height="30" rx="4"/><text class="m" x="284" y="100">your result file</text>
+<rect class="pod" x="650" y="4" width="210" height="122" rx="6"/>
+<text class="h w" x="666" y="34">4. Write data</text><text class="m w" x="666" y="56">write_data.py</text>
+<text class="w" x="666" y="100">uploads the result</text>
+<path class="flow" d="M650 95H536"/><text class="lab" x="594" y="83">predictions</text>
+</svg></div>
+<div class="note">
+<h2>4. Keep the result</h2>
+<p>This is the only step whose own script writes to a bucket. For each row, the result holds a score between 0 and 1. It has no <code>user_id</code> column, because step 3 removes it before predicting.</p>
+<dl>
+<div><dt>You pass</dt><dd><code>output_bucket</code><code>output_file_name</code></dd></div>
+<div><dt>It fails if</dt><dd class="fail">the bucket doesn't exist, because the script doesn't create it</dd></div>
+</dl></div>
+</section>
+</div></main>
+
+<section class="band end"><div class="wrap grid">
+<div><h2>How a table moves between steps</h2><p>Each step is a separate pod, so steps can't share files directly. A script saves its table at the path Kubeflow gives it. Kubeflow stores it in its own <code>mlpipeline</code> bucket, then puts it in the next pod.</p></div>
+<div><h2>What every step also receives</h2><p>All four get the storage address and login: <code>minio_host</code>, <code>access_key</code> and <code>secret_key</code>. They run inside the cluster, so the address is <code>minio-service.kubeflow.svc.cluster.local:9000</code>, not <code>127.0.0.1</code>.</p></div>
+<div><h2>Why Redis isn't here</h2><p>This pipeline handles thousands of users at once, so Feast reads the Parquet files. Redis is for answering quickly about one user at a time.</p></div>
+</div></section>
+</body>
+</html>

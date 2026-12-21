@@ -137,7 +137,7 @@ deploymentSpec:
         - '{{$.inputs.artifacts[''input_data''].path}}'
         - --data_output
         - '{{$.outputs.artifacts[''data_output''].path}}'
-        image: varunmallya/run-inference:latest
+        image: medissa44/run-inference:latest
     exec-read-data-from-minio:
       container:
         command:
@@ -155,7 +155,7 @@ deploymentSpec:
         - '{{$.inputs.parameters[''file_name'']}}'
         - --data_output_path
         - '{{$.outputs.artifacts[''data_output''].path}}'
-        image: varunmallya/read-minio-data:latest
+        image: medissa44/read-minio-data:latest
     exec-retrieve-features-from-feast:
       container:
         command:
@@ -177,7 +177,7 @@ deploymentSpec:
         - '{{$.inputs.parameters[''feature_list'']}}'
         - --data_output
         - '{{$.outputs.artifacts[''data_output''].path}}'
-        image: varunmallya/retrieve-feast-features:latest
+        image: medissa44/retrieve-feast-features:latest
     exec-write-data-to-minio:
       container:
         args:
@@ -196,7 +196,7 @@ deploymentSpec:
         command:
         - python3
         - /app/src/write_data/write_data.py
-        image: varunmallya/write-minio-data:latest
+        image: medissa44/write-minio-data:latest
 pipelineInfo:
   description: A Kubeflow pipeline to classify income categories using KFP v2
   name: income-classifier-pipeline

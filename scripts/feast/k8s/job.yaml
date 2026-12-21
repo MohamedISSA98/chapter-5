@@ -10,7 +10,7 @@ spec:
     spec:
       containers:
       - name: feast-container
-        image: varunmallya/feast-job:latest  # Replace with your actual Docker image
+        image: medissa44/feast-job:latest  # Replace with your actual Docker image
         command: ["feast", "apply"]
         env:  # Adding environment variables
         - name: AWS_SECRET_ACCESS_KEY  # Replace with your environment variable name
