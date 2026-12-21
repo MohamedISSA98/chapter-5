@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orchestrating ML pipelines</title>
+<meta name="claude:search" content="An interactive, plain-language study guide to orchestrating a batch ML inference pipeline with Kubeflow Pipelines. Press Run to watch data move through four components (read data, retrieve features, run inference, write data), switch between each component's Python code, Docker image and component.yaml, see how placeholders resolve into a real command, and finish with a short quiz and glossary. Styled like a scientific plate: white page, dark ink, red and blue accents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mute:light-dark(#555b66,#9aa1ad);
+--line:light-dark(#d9dce2,#2a2f39);--soft:light-dark(#f3f5f8,#171b22);
+--red:light-dark(#c1121f,#ff5a63);--blue:light-dark(#0b4f8a,#6cb2f0);
+--redsoft:light-dark(#fbe9ea,#3a1518);--bluesoft:light-dark(#e6eff8,#13263a);
+--code:light-dark(#f5f6f8,#141820)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,38px)}
+h3{font-size:20px;line-height:1.25}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--blue)}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:14px}
+code{background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:0;line-height:1.5;overflow-x:auto}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.scroll{overflow-x:auto}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px);border-top:1px solid var(--line)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:clamp(18px,2vw,21px);color:var(--mute);max-width:60ch}
+nav.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.top .row{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:6px max(5vw,16px);overflow-x:auto;white-space:nowrap}
+nav.top a{flex:none;text-decoration:none;color:var(--ink);font-size:15px;padding:10px 12px;border-radius:6px}
+nav.top a:hover,nav.top a:focus-visible{background:var(--soft)}
+button{font:600 15px/1 Literata,Georgia,serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--ink);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer}
+button:hover{background:var(--soft)}
+button.go{background:var(--red);border-color:var(--red);color:#fff}
+button.go:hover{filter:brightness(1.08)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+.fig svg{width:100%;height:auto;display:block}
+.station{cursor:pointer}
+.station rect{fill:var(--bg);stroke:var(--ink);stroke-width:2;transition:fill .3s}
+.station.on rect{fill:var(--red);stroke:var(--red)}
+.station.on text{fill:#fff}
+.station.done rect{fill:var(--bluesoft);stroke:var(--blue)}
+.station text{fill:var(--ink);font:600 21px Literata,Georgia,serif}
+.station .sub{font:400 14px "JetBrains Mono",monospace;fill:var(--mute)}
+.station.on .sub{fill:#fff}
+.ext rect{fill:var(--soft);stroke:var(--line)}
+.ext text{fill:var(--ink);font:600 19px Literata,Georgia,serif}
+.lbl{font:17px Literata,Georgia,serif;fill:var(--mute)}
+.packet{fill:var(--red)}
+.status{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:18px}
+@media(min-width:900px){.status{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.log{font:14px/1.5 "JetBrains Mono",monospace;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-height:150px}
+.log div{padding:2px 0}
+.log .now{color:var(--red);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--soft)}
+td.new,th.new{background:var(--redsoft)}
+.tcap{font-size:14px;color:var(--mute);margin:6px 0 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.big3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:24px;margin-top:8px}
+.big3 div{border-top:3px solid var(--ink);padding-top:12px}
+.big3 b{display:block;font-size:22px;margin-bottom:4px}
+.layers{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.layer{display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line)}
+.layer:first-child{border-top:0}
+@media(min-width:900px){.layer{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}}
+.layer .say{padding:18px 20px;background:var(--soft)}
+.layer .say h3 span{color:var(--red)}
+.layer .say p{font-size:16px;margin:0}
+.layer .show{padding:14px}
+.layer pre{border:0}
+.io{margin-top:14px}
+.kind{display:inline-block;font-size:13px;padding:2px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.k-val{color:var(--mute)}.k-in{color:var(--blue)}.k-out{color:var(--red)}
+.ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:22px;margin:22px 0}
+.ph div h3 code{font-size:15px}
+.ph div:nth-child(1) h3 code{color:var(--mute)}
+.ph div:nth-child(2) h3 code{color:var(--blue)}
+.ph div:nth-child(3) h3 code{color:var(--red)}
+mark{background:var(--redsoft);color:var(--ink);padding:0 2px;border-radius:3px}
+mark.b{background:var(--bluesoft)}
+.steps{list-style:none;padding:0;margin:0;counter-reset:s;display:grid;gap:0}
+.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid var(--line)}
+.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:600}
+.steps li p{margin:.2em 0 .6em}
+.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.params h3{font-size:17px;color:var(--blue);margin-bottom:6px}
+.params dl{margin:0;font-size:15px}
+.params dt{font-family:"JetBrains Mono",monospace;font-size:13px;margin-top:8px}
+.params dd{margin:0;color:var(--mute)}
+.toggle{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.note{border-left:4px solid var(--red);background:var(--redsoft);padding:14px 18px;border-radius:0 8px 8px 0;margin:0 0 14px}
+.note p{margin:0;font-size:16px}
+.note b{color:var(--red)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:26px}
+.rules h3{margin-bottom:4px}
+.rules p{font-size:16px;color:var(--mute);margin:0}
+.quiz{display:grid;gap:22px}
+.q{border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.q h3{font-size:18px;margin-bottom:12px}
+.q .opts{display:grid;gap:8px}
+.q button{border-radius:8px;text-align:left;font-weight:400;padding:10px 14px;line-height:1.35;border-width:1px;border-color:var(--line)}
+.q button.right{border-color:var(--blue);background:var(--bluesoft);font-weight:600}
+.q button.wrong{border-color:var(--red);background:var(--redsoft)}
+.q .why{margin:12px 0 0;font-size:16px;display:none}
+.q.answered .why{display:block}
+.score{font-size:22px;font-weight:600}
+.score span{color:var(--red)}
+.gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 28px}
+.gloss dt{font-weight:600;margin-top:16px}
+.gloss dd{margin:2px 0 0;color:var(--mute);font-size:16px}
+.copyrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;font-size:14px;color:var(--mute)}
+.copyrow button{min-height:36px;font-size:13px;padding:0 12px}
+.small{font-size:14px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<nav class="top" aria-label="Sections"><div class="row">
+<a href="#pipeline">The pipeline</a>
+<a href="#why">Why orchestrate</a>
+<a href="#components">Components</a>
+<a href="#placeholders">Placeholders</a>
+<a href="#wiring">Wiring the DAG</a>
+<a href="#feast">Feast gotcha</a>
+<a href="#run">Compile and run</a>
+<a href="#design">Good components</a>
+<a href="#quiz">Quiz</a>
+<a href="#glossary">Glossary</a>
+</div></nav>
+
+<section class="band" id="pipeline" style="border-top:0">
+<div class="wrap hero">
+<div>
+<h1>Orchestrating ML pipelines</h1>
+<p class="lede">Chapter 5, simplified. Four small programs, each in its own container, chained so that a list of user IDs goes in and income predictions come out, with no one clicking through the steps by hand. Kubeflow Pipelines (KFP) runs that chain on Kubernetes.</p>
+</div>
+
+<figure class="fig" style="margin:0">
+<svg id="pipe" viewBox="0 0 1000 330" role="img" aria-label="The income classifier pipeline: read data from MinIO, retrieve features from Feast, run inference with a model from MLflow, write predictions to MinIO. Each step runs in its own pod and passes a Parquet file to the next.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g style="color:var(--mute)">
+<line x1="125" y1="170" x2="875" y2="170" stroke="var(--ink)" stroke-width="5"/>
+<g class="ext"><rect x="40" y="10" width="170" height="44" rx="6"/><text x="125" y="38" text-anchor="middle">MinIO bucket</text></g>
+<g class="ext"><rect x="290" y="10" width="170" height="44" rx="6"/><text x="375" y="38" text-anchor="middle">Feast store</text></g>
+<g class="ext"><rect x="540" y="10" width="170" height="44" rx="6"/><text x="625" y="38" text-anchor="middle">MLflow registry</text></g>
+<g class="ext"><rect x="790" y="276" width="170" height="44" rx="6"/><text x="875" y="304" text-anchor="middle">MinIO bucket</text></g>
+<line x1="125" y1="56" x2="125" y2="122" stroke="currentColor" stroke-dasharray="4 4" marker-end="url(#ar)"/>
+<text class="lbl" x="133" y="98">user IDs</text>
+<line x1="375" y1="56" x2="375" y2="122" stroke="currentColor" stroke-dasharray="4 4" marker-end="url(#ar)"/>
+<text class="lbl" x="383" y="98">features</text>
+<line x1="625" y1="56" x2="625" y2="122" stroke="currentColor" stroke-dasharray="4 4" marker-end="url(#ar)"/>
+<text class="lbl" x="633" y="98">model</text>
+<line x1="875" y1="216" x2="875" y2="272" stroke="currentColor" stroke-dasharray="4 4" marker-end="url(#ar)"/>
+<text class="lbl" x="883" y="248">predictions</text>
+<text class="lbl" x="250" y="242" text-anchor="middle">Parquet file</text>
+<text class="lbl" x="500" y="242" text-anchor="middle">Parquet file</text>
+<text class="lbl" x="750" y="242" text-anchor="middle">Parquet file</text>
+</g>
+<g id="stations"></g>
+<circle id="packet" class="packet" cx="125" cy="170" r="9" opacity="0"/>
+</svg>
+<figcaption class="small">Each box is one component running in its own pod. Solid line: data passed between steps. Dashed lines: outside systems the step talks to. Click a box to read its log line, or press Run.</figcaption>
+</figure>
+
+<div>
+<div class="chips">
+<button class="go" id="runBtn">Run the pipeline</button>
+<button id="resetBtn">Reset</button>
+</div>
+<div class="status">
+<div class="log" id="log" aria-live="polite"><div>Waiting. Press “Run the pipeline”.</div></div>
+<div>
+<div class="scroll"><table id="dataTbl"></table></div>
+<p class="tcap" id="tcap"></p>
+</div>
+</div>
+<p class="small" style="margin-top:8px">Sample rows for illustration. The feature names are the real ones from <code>scripts/feast/features.py</code>.</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="why">
+<div class="wrap">
+<h2>Why orchestrate at all?</h2>
+<p>By chapter 4 you could track experiments in MLflow and serve features from Feast. Running inference still meant someone doing each step by hand: fetch the IDs, pull features, load the model, predict, save. An orchestrator turns those steps into a repeatable recipe that runs on a schedule, with settings you can change per run.</p>
+<div class="big3">
+<div><b>Component</b>One step, such as “read data”. Packaged as a container image plus a small YAML spec. Runs in its own clean Kubernetes pod.</div>
+<div><b>Pipeline</b>Components wired into a graph. Each step’s output file becomes the next step’s input, so KFP knows the order.</div>
+<div><b>Run</b>One execution of the pipeline with specific values, such as which bucket or which model stage. Runs are grouped in experiments.</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="components">
+<div class="wrap">
+<h2>A component is three files</h2>
+<p>Every component is built the same way: write a plain Python script, bake it into a Docker image, then describe its inputs and outputs in <code>component.yaml</code> so KFP knows how to call it. Pick a component to see all three layers.</p>
+<div class="chips" id="compPick" role="group" aria-label="Choose a component"></div>
+<div class="layers" id="layers"></div>
+<div class="io scroll"><table class="stack" id="ioTbl"></table></div>
+<p class="small" style="margin-top:10px">Code is trimmed to the lines that matter. The full files are in <code>src/</code> and <code>components/</code> of the chapter-5 repo.</p>
+</div>
+</section>
+
+<section class="band" id="placeholders">
+<div class="wrap">
+<h2>Placeholders: how KFP fills in the command</h2>
+<p>The <code>command</code> in <code>component.yaml</code> is a template. Before starting the pod, KFP swaps each placeholder for something real. There are only three kinds, and telling them apart is the key idea of this chapter.</p>
+<div class="ph">
+<div><h3><code>inputValue</code></h3><p>A plain setting, such as a host name or bucket. KFP pastes the text itself into the command.</p></div>
+<div><h3><code>inputPath</code></h3><p>A file made by an earlier step. KFP fetches it and passes your script a local path to read.</p></div>
+<div><h3><code>outputPath</code></h3><p>A file this step will create. KFP passes an empty path. Whatever you write there is saved and handed to the next step.</p></div>
+</div>
+<p>Below is the retrieve-features command. Switch between the template and what the pod actually runs.</p>
+<div class="toggle" role="group" aria-label="Command view">
+<button id="vTpl" aria-pressed="true">Template in component.yaml</button>
+<button id="vRes" aria-pressed="false">What the pod runs</button>
+</div>
+<div class="copyrow"><span id="vCap">The YAML template</span></div>
+<pre id="cmdView"></pre>
+<p class="small" style="margin-top:10px">Artifact paths are illustrative; KFP picks the real locations, backed by MinIO. That is why your script must create the parent folder before writing: <code>Path(data_output).parent.mkdir(parents=True, exist_ok=True)</code>.</p>
+</div>
+</section>
+
+<section class="band" id="wiring">
+<div class="wrap two">
+<div>
+<h2>Wiring the DAG</h2>
+<p>The pipeline itself is one Python function, <code>income_classifier_pipeline</code>, marked with <code>@dsl.pipeline</code>. Its arguments are the run-time parameters. Inside, you call each component like a function.</p>
+<p>You never declare the order. Passing <code>task.outputs["data_output"]</code> from one task into the next is enough: KFP sees the dependency and builds a <b>directed acyclic graph</b>. Directed means arrows point one way. Acyclic means no loops, so a task starts only after everything it reads from has finished.</p>
+<p>Click a link to highlight it in the code.</p>
+<div class="chips" id="edgePick" role="group" aria-label="Choose a link"></div>
+</div>
+<div>
+<div class="copyrow"><span>inference_pipeline.py (trimmed)</span><button data-copy="wireCode">Copy</button></div>
+<pre id="wireCode"></pre>
+</div>
+</div>
+</section>
+
+<section class="band" id="feast">
+<div class="wrap two">
+<div>
+<h2>The Feast gotcha: localhost is not the cluster</h2>
+<p>In chapter 4 you ran <code>feast apply</code> on your laptop, reaching MinIO through a port-forward at <code>127.0.0.1:9100</code> (that is, localhost, port 9100). The registry remembered that address. Inside the cluster, a pod’s “localhost” is the pod itself, so that address points at nothing.</p>
+<p>MinIO is only a cluster-internal service (not a LoadBalancer), so the fix is to register the features again <i>from inside the cluster</i>, with sources pointing at the service’s DNS name. A Kubernetes Job does this: like a Deployment, but it runs once and stops.</p>
+</div>
+<div>
+<div class="toggle" role="group" aria-label="Where feast apply runs">
+<button id="fLap" aria-pressed="false">Run from laptop</button>
+<button id="fClu" aria-pressed="true">Run in cluster</button>
+</div>
+<pre id="feastView"></pre>
+<p class="small" style="margin-top:10px" id="feastCap"></p>
+<div class="copyrow" style="margin-top:14px"><span>In the repo: build the job image, then start the Job</span><button data-copy="feastCmd">Copy</button></div>
+<pre id="feastCmd">cd scripts/feast
+docker build -t &lt;docker-id&gt;/feast-job:latest .
+docker push &lt;docker-id&gt;/feast-job:latest
+kubectl apply -f scripts/feast/k8s/job.yaml</pre>
+<p class="small" style="margin-top:10px">The Job runs in the <code>redis</code> namespace so it can read <code>REDIS_PASSWORD</code> from the <code>redis-deployment</code> secret. When it finishes, <code>registry.db</code> sits in MinIO’s <code>feature-registry</code> bucket.</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="run">
+<div class="wrap two">
+<div>
+<h2>From code to a running pipeline</h2>
+<ol class="steps">
+<li><div><h3>Build and push the images</h3><p>One shared Dockerfile; each component just runs a different script inside it. The repo’s Makefile builds every image named in <code>components/*/component.yaml</code>.</p><pre>make build push</pre></div></li>
+<li><div><h3>Compile the pipeline</h3><p>The KFP compiler turns the Python function into one YAML file Kubeflow understands.</p><pre>uv run python inference_pipeline.py
+# writes income_classifier_pipeline.yaml</pre></div></li>
+<li><div><h3>Upload it</h3><p>In the Kubeflow UI: Pipelines → Upload pipeline → give a name and pick the YAML. You now see the graph.</p></div></li>
+<li><div><h3>Create an experiment</h3><p>A folder for related runs, so you can compare them later.</p></div></li>
+<li><div><h3>Create a run</h3><p>Fill in the parameters (right) and press Start. Predictions land in the <code>inference-datasets</code> bucket.</p></div></li>
+</ol>
+</div>
+<div>
+<h2 style="font-size:clamp(22px,2.6vw,28px)">The 14 run parameters, grouped</h2>
+<p class="small">Nothing is hard-coded, so the same pipeline works in another cluster or with another model by changing these fields.</p>
+<div class="params" id="params"></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="design">
+<div class="wrap">
+<h2>What makes a good component</h2>
+<div class="rules" id="rules"></div>
+<h2 style="margin-top:44px;font-size:clamp(22px,2.6vw,28px)">Things the chapter glosses over</h2>
+<div class="two" style="gap:14px 28px">
+<div class="note"><p><b>The “class” is a probability.</b> <code>predict_proba(...)[1]</code> gives the chance of the high-income class, such as 0.83, not a 0/1 label. Pick a threshold if you need a label.</p></div>
+<div class="note"><p><b>The output has no user_id.</b> The inference step drops <code>user_id</code> and <code>event_timestamp</code> before one-hot encoding, so the written file can’t be joined back to users. Keep the ID aside if you need it.</p></div>
+<div class="note"><p><b>Column order must match training.</b> <code>column_list.pkl</code> is downloaded from the MLflow run and used with <code>reindex(..., fill_value=0)</code> so the one-hot columns line up with what the model saw.</p></div>
+<div class="note"><p><b>The repo is newer than the book.</b> The Dockerfile installs from <code>uv.lock</code> with <code>uv sync</code> instead of <code>pip install -r requirements.txt</code>, and the pipeline file is named <code>inference_pipeline.py</code>.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="quiz">
+<div class="wrap">
+<h2>Check yourself</h2>
+<p class="score" id="score">Score: <span>0</span> / 6</p>
+<div class="quiz" id="quizBox"></div>
+<div class="chips" style="margin-top:18px"><button id="quizReset">Try again</button></div>
+</div>
+</section>
+
+<section class="band" id="glossary">
+<div class="wrap">
+<h2>Glossary and summary</h2>
+<dl class="gloss" id="gloss"></dl>
+<p style="margin-top:30px">Next chapter: KFP is a good fit for batch jobs like this one. For real-time predictions served behind an API, chapter 6 uses BentoML.</p>
+</div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Hero pipeline ---------- */
+const ST=[
+ {x:125,name:'Read data',img:'read-minio-data',log:'read_data.py: download user_ids.parquet from MinIO → write data_output'},
+ {x:375,name:'Get features',img:'retrieve-feast-features',log:'retrieve_features.py: Feast get_historical_features(entity_df) → write data_output'},
+ {x:625,name:'Run inference',img:'run-inference',log:'run_inference.py: load model from MLflow, predict_proba → write data_output'},
+ {x:875,name:'Write data',img:'write-minio-data',log:'write_data.py: upload predictions Parquet to inference-datasets bucket'}
+];
+$('stations').innerHTML=ST.map((s,i)=>`<g class="station" data-i="${i}" tabindex="0" role="button" aria-label="${s.name}"><rect x="${s.x-112}" y="126" width="224" height="88" rx="8"/><text x="${s.x}" y="164" text-anchor="middle">${s.name}</text><text class="sub" x="${s.x}" y="192" text-anchor="middle">${s.img}</text></g>`).join('');
+
+const ids=['u_1001','u_1002','u_1003','u_1004'];
+const STAGES=[
+ {cols:['user_id','event_timestamp'],newc:[],rows:ids.map(u=>[u,'2024-06-01']),cap:'After step 1: the entity list from MinIO. Just IDs and timestamps.'},
+ {cols:['user_id','event_timestamp','Sex','Education','Occupation','Marital-Status'],newc:[2,3,4,5],
+  rows:[['u_1001','2024-06-01','Female','Masters','Prof-specialty','Married-civ-spouse'],['u_1002','2024-06-01','Male','HS-grad','Craft-repair','Never-married'],['u_1003','2024-06-01','Male','Bachelors','Exec-managerial','Married-civ-spouse'],['u_1004','2024-06-01','Female','Some-college','Adm-clerical','Divorced']],
+  cap:'After step 2: Feast joins the features for each ID (a few of the eight shown).'},
+ {cols:['Education_Masters','Occupation_Exec-managerial','…','Predicted_Income_Class'],newc:[3],
+  rows:[['1','0','…','0.83'],['0','0','…','0.12'],['0','1','…','0.71'],['0','0','…','0.19']],
+  cap:'After step 3: IDs dropped, text one-hot encoded to match training columns, probability added.'},
+ {cols:['bucket','object','rows'],newc:[],rows:[['inference-datasets','predictions.parquet','4']],cap:'After step 4: the file is uploaded to MinIO. Run complete.'}
+];
+const drawTbl=k=>{
+ if(k<0){$('dataTbl').innerHTML='<tr><th>Nothing yet</th></tr><tr><td>Press Run to watch the data change shape at each step.</td></tr>';$('tcap').textContent='';return}
+ const s=STAGES[k];
+ $('dataTbl').innerHTML='<thead><tr>'+s.cols.map((c,i)=>`<th class="${s.newc.includes(i)?'new':''}">${esc(c)}</th>`).join('')+'</tr></thead><tbody>'+s.rows.map(r=>'<tr>'+r.map((v,i)=>`<td class="${s.newc.includes(i)?'new':''}">${esc(v)}</td>`).join('')+'</tr>').join('')+'</tbody>';
+ $('tcap').textContent=s.cap;
+};
+const stEls=()=>[...document.querySelectorAll('.station')];
+const pk=$('packet');
+let timer=null,step=-1;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const logLines=[];
+const showLog=()=>{$('log').innerHTML=logLines.map((l,i)=>`<div class="${i===logLines.length-1?'now':''}">${esc(l)}</div>`).join('')};
+const mark=k=>{stEls().forEach((e,i)=>{e.classList.toggle('on',i===k);e.classList.toggle('done',i<k)});};
+const reset=()=>{clearTimeout(timer);timer=null;step=-1;logLines.length=0;logLines.push('Waiting. Press “Run the pipeline”.');showLog();mark(-1);pk.setAttribute('opacity','0');drawTbl(-1);$('runBtn').disabled=false};
+const advance=()=>{
+ step++;
+ if(step>=ST.length){mark(ST.length);logLines.push('✓ Run succeeded. 4 pods started, 4 pods finished.');showLog();pk.setAttribute('opacity','0');$('runBtn').disabled=false;return}
+ mark(step);
+ pk.setAttribute('opacity','1');pk.setAttribute('cx',ST[step].x);
+ logLines.push(`[pod ${step+1}/4] ${ST[step].log}`);showLog();drawTbl(step);
+ timer=setTimeout(advance,reduce?400:1500);
+};
+pk.style.transition='cx 1s ease';
+$('runBtn').addEventListener('click',()=>{reset();logLines.length=0;logLines.push('Run started with 14 parameters.');showLog();$('runBtn').disabled=true;timer=setTimeout(advance,400)});
+$('resetBtn').addEventListener('click',reset);
+stEls().forEach(e=>{const go=()=>{const i=+e.dataset.i;clearTimeout(timer);$('runBtn').disabled=false;step=i;mark(i);logLines.length=0;logLines.push(`[pod ${i+1}/4] ${ST[i].log}`);showLog();drawTbl(i);pk.setAttribute('opacity','1');pk.setAttribute('cx',ST[i].x);pickComp(i)};e.addEventListener('click',go);e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();go()}})});
+reset();
+
+/* ---------- Components ---------- */
+const COMP=[
+ {name:'Read data',
+  py:`def get_data(minio_host, access_key, secret_key,
+             bucket_name, file_name, data_output_path):
+    client = Minio(minio_host, access_key=access_key,
+                   secret_key=secret_key, secure=False)
+    local = os.path.join("/tmp", file_name)
+    client.fget_object(bucket_name, file_name, local)   # download
+    df = pd.read_parquet(local)
+
+    # hand the result to the next step
+    Path(data_output_path).parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(data_output_path)
+
+# main(): argparse reads --minio_host ... --data_output_path
+# and calls get_data(...)`,
+  pySay:'Downloads the list of user IDs from MinIO and saves it where KFP says the output should go. <code>argparse</code> turns command-line flags into function arguments.',
+  img:'varunmallya/read-minio-data:latest',
+  yaml:`name: Read Data From MinIO
+inputs:
+- {name: minio_host,  type: String}
+- {name: access_key,  type: String}
+- {name: secret_key,  type: String}
+- {name: bucket_name, type: String}
+- {name: file_name,   type: String}
+outputs:
+- {name: data_output, type: Dataset}
+implementation:
+  container:
+    image: varunmallya/read-minio-data:latest
+    command:
+    - python3
+    - /app/src/read_data/read_data.py
+    - --minio_host
+    - {inputValue: minio_host}
+    # ... one pair per input ...
+    - --data_output_path
+    - {outputPath: data_output}`,
+  io:[['minio_host, access_key, secret_key','val','Where MinIO is and how to log in'],['bucket_name, file_name','val','Which file holds the user IDs'],['data_output','out','The IDs as a Parquet Dataset']]},
+ {name:'Get features',
+  py:`def get_features(minio_host, access_key, secret_key, bucket_name,
+                 file_name, entity_df, feature_list, data_output):
+    # downloads feature_store.yaml from MinIO, points Feast at it
+    store = init_feature_store(minio_host, access_key, secret_key,
+                               bucket_name, file_name)
+    features = feature_list.split(",")    # "demographic:Sex,..."
+    entity_df = pd.read_parquet(entity_df)  # file from step 1
+
+    feature_df = store.get_historical_features(
+        entity_df=entity_df, features=features).to_df()
+
+    Path(data_output).parent.mkdir(parents=True, exist_ok=True)
+    feature_df.to_parquet(data_output)`,
+  pySay:'Reads step 1’s file, asks Feast for each user’s features as of their timestamp, and saves the joined table. Inside Python, <code>entity_df</code> is just a path string.',
+  img:'varunmallya/retrieve-feast-features:latest',
+  yaml:`name: Retrieve Features From Feast
+inputs:
+- {name: minio_host,   type: String}
+- {name: access_key,   type: String}
+- {name: secret_key,   type: String}
+- {name: bucket_name,  type: String}
+- {name: file_name,    type: String}
+- {name: entity_df,    type: Dataset}   # a file, not text
+- {name: feature_list, type: String}
+outputs:
+- {name: data_output,  type: Dataset}
+implementation:
+  container:
+    image: varunmallya/retrieve-feast-features:latest
+    command:
+    - python3
+    - /app/src/retrieve_features/retrieve_features.py
+    # ... value inputs ...
+    - --entity_df
+    - {inputPath: entity_df}
+    - --feature_list
+    - {inputValue: feature_list}
+    - --data_output
+    - {outputPath: data_output}`,
+  io:[['minio_host, access_key, secret_key','val','MinIO connection'],['bucket_name, file_name','val','Where feature_store.yaml lives'],['entity_df','in','Step 1’s output: the user IDs'],['feature_list','val','Comma-separated feature names'],['data_output','out','IDs plus features']]},
+ {name:'Run inference',
+  py:`def perform_inference(minio_host, access_key, secret_key, model_name,
+                      model_type, model_stage, mlflow_host,
+                      input_data, data_output):
+    # MLflow stores artifacts in MinIO, so set S3 credentials
+    os.environ["AWS_ENDPOINT_URL"] = "http://" + minio_host
+    client = MlflowClient(mlflow_host)
+    # find the run of the model version in e.g. "Production"
+    run_id = next(m.run_id for m in client.search_model_versions(
+        f"name='{model_name}'") if m.current_stage == model_stage)
+    download_artifacts(f"runs:/{run_id}/column_list.pkl", ...)
+
+    df = pd.read_parquet(input_data)
+    df = df.drop(columns=["user_id", "event_timestamp"])
+    df = pd.get_dummies(df, drop_first=True, dtype=float)
+    df = df.reindex(columns=col_list, fill_value=0)  # match training
+
+    model = mlflow.sklearn.load_model(f"models:/{model_name}/{model_stage}")
+    df["Predicted_Income_Class"] = [p[1] for p in model.predict_proba(df)]
+    df.to_parquet(data_output)`,
+  pySay:'Finds the model version in the chosen stage, prepares the features exactly as in training, and adds a probability column. The loader depends on <code>model_type</code>: sklearn, xgboost or tensorflow.',
+  img:'varunmallya/run-inference:latest',
+  yaml:`name: Model Inference
+inputs:
+- {name: minio_host,  type: String}
+- {name: access_key,  type: String}
+- {name: secret_key,  type: String}
+- {name: model_name,  type: String}
+- {name: model_type,  type: String}
+- {name: model_stage, type: String}
+- {name: mlflow_host, type: String}
+- {name: input_data,  type: Dataset}
+outputs:
+- {name: data_output, type: Dataset}
+implementation:
+  container:
+    image: varunmallya/run-inference:latest
+    command:
+    - python3
+    - /app/src/run_inference/run_inference.py
+    # ... value inputs ...
+    - --input_data
+    - {inputPath: input_data}
+    - --data_output
+    - {outputPath: data_output}`,
+  io:[['minio_host, access_key, secret_key','val','MinIO, where MLflow keeps artifacts'],['model_name, model_type, model_stage','val','Which model, how to load it, which stage'],['mlflow_host','val','MLflow tracking server URL'],['input_data','in','Step 2’s output: features'],['data_output','out','Features plus prediction']]},
+ {name:'Write data',
+  py:`def write_data(minio_host, access_key, secret_key,
+               bucket_name, file_name, input_data_path):
+    client = Minio(minio_host, access_key=access_key,
+                   secret_key=secret_key, secure=False)
+    df = pd.read_parquet(input_data_path)      # file from step 3
+    df.to_parquet(file_name, index=False)
+    client.fput_object(bucket_name, file_name, file_name)  # upload`,
+  pySay:'The mirror of step 1: reads the predictions and uploads them to a MinIO bucket. It has no output; the upload is the end result.',
+  img:'varunmallya/write-minio-data:latest',
+  yaml:`name: Write Data To Minio
+inputs:
+- {name: minio_host,  type: STRING}
+- {name: access_key,  type: STRING}
+- {name: secret_key,  type: STRING}
+- {name: bucket_name, type: STRING}
+- {name: file_name,   type: STRING}
+- {name: input_data,  type: Artifact}
+implementation:
+  container:
+    image: varunmallya/write-minio-data:latest
+    command: [python3, /app/src/write_data/write_data.py]
+    args:
+    # ... value inputs ...
+    - --input_data_path
+    - {inputPath: input_data}`,
+  io:[['minio_host, access_key, secret_key','val','MinIO connection'],['bucket_name, file_name','val','Where to save predictions'],['input_data','in','Step 3’s output: predictions']]}
+];
+const DOCKER=`FROM python:3.10-slim-bookworm
+COPY --from=ghcr.io/astral-sh/uv:0.11.14 /uv /bin/uv
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends \\
+    build-essential && rm -rf /var/lib/apt/lists/*
+COPY pyproject.toml uv.lock /app/
+RUN uv sync --frozen --no-dev --no-install-project   # dependencies
+ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH="/app"
+COPY . /app                                         # all src/ code`;
+const KIND={val:['k-val','value'],in:['k-in','file in (inputPath)'],out:['k-out','file out (outputPath)']};
+let cur=0;
+function pickComp(i){
+ cur=i;const c=COMP[i];
+ document.querySelectorAll('#compPick button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+ $('layers').innerHTML=`
+ <div class="layer"><div class="say"><h3><span>1</span> Python script</h3><p>${c.pySay}</p></div><div class="show"><pre><code>${esc(c.py)}</code></pre></div></div>
+ <div class="layer"><div class="say"><h3><span>2</span> Docker image</h3><p>Every pod needs a container. One Dockerfile copies all of <code>src/</code>, so the four images differ only by name. This one is <code>${esc(c.img)}</code>.</p></div><div class="show"><pre><code>${esc(DOCKER)}</code></pre></div></div>
+ <div class="layer"><div class="say"><h3><span>3</span> component.yaml</h3><p>The contract: name, typed inputs and outputs, which image, and the command with placeholders. <code>String</code> means a value; <code>Dataset</code> or <code>Artifact</code> means a file.</p></div><div class="show"><pre><code>${esc(c.yaml)}</code></pre></div></div>`;
+ $('ioTbl').innerHTML='<thead><tr><th>Input / output</th><th>Kind</th><th>What it is</th></tr></thead><tbody>'+c.io.map(r=>`<tr><td><code>${esc(r[0])}</code></td><td><span class="kind ${KIND[r[1]][0]}">${KIND[r[1]][1]}</span></td><td>${esc(r[2])}</td></tr>`).join('')+'</tbody>';
+}
+$('compPick').innerHTML=COMP.map((c,i)=>`<button data-i="${i}" aria-pressed="false">${i+1}. ${c.name}</button>`).join('');
+$('compPick').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pickComp(+b.dataset.i)});
+pickComp(0);
+
+/* ---------- Placeholders ---------- */
+const TPL=[['python3',''],['/app/src/retrieve_features/retrieve_features.py',''],
+['--minio_host',''],['{inputValue: minio_host}','minio-service.kubeflow:9000','v'],
+['--bucket_name',''],['{inputValue: bucket_name}','feature-registry','v'],
+['--file_name',''],['{inputValue: file_name}','feature_store.yaml','v'],
+['--entity_df',''],['{inputPath: entity_df}','/minio/mlpipeline/v2/artifacts/…/fetch-data/data_output','i'],
+['--feature_list',''],['{inputValue: feature_list}','demographic:Sex,occupation:Education,…','v'],
+['--data_output',''],['{outputPath: data_output}','/minio/mlpipeline/v2/artifacts/…/retrieve-features/data_output','o']];
+const showCmd=res=>{
+ $('vTpl').setAttribute('aria-pressed',!res);$('vRes').setAttribute('aria-pressed',res);
+ $('vCap').textContent=res?'Resolved command (sample values; access and secret keys left out)':'The YAML template (access and secret keys left out)';
+ $('cmdView').innerHTML='<code>'+TPL.map(t=>{const txt=res&&t[1]?t[1]:t[0];const cls=t[2]==='i'?' class="b"':'';return t[2]?`  <mark${t[2]==='v'?' style="background:var(--soft)"':cls}>${esc(txt)}</mark>`:(t[0].startsWith('--')?'  ':'')+esc(txt)}).join('\n')+'</code>';
+};
+$('vTpl').addEventListener('click',()=>showCmd(false));
+$('vRes').addEventListener('click',()=>showCmd(true));
+showCmd(false);
+
+/* ---------- Wiring ---------- */
+const WIRE=`@dsl.pipeline(name="income-classifier-pipeline")
+def income_classifier_pipeline(minio_host: str, ..., output_file_name: str):
+
+    fetch_data_task = fetch_data_op(
+        minio_host=minio_host, ...,
+        bucket_name=entity_df_bucket,
+        file_name=entity_df_filename)
+
+    retrieve_features_task = retrieve_features_op(
+        minio_host=minio_host, ...,
+@@1        entity_df=fetch_data_task.outputs["data_output"],
+        feature_list=feature_list)
+
+    run_inference_task = run_inference_op(
+        model_name=model_name, model_stage=model_stage, ...,
+@@2        input_data=retrieve_features_task.outputs["data_output"])
+
+    write_data_task = write_data_op(
+        bucket_name=output_bucket, file_name=output_file_name, ...,
+@@3        input_data=run_inference_task.outputs["data_output"])`;
+const EDGES=['Read data → Get features','Get features → Inference','Inference → Write data'];
+const showWire=k=>{
+ document.querySelectorAll('#edgePick button').forEach((b,j)=>b.setAttribute('aria-pressed',j+1===k));
+ $('wireCode').innerHTML='<code>'+WIRE.split('\n').map(l=>{const m=l.match(/^@@(\d)(.*)$/);if(!m)return esc(l);return +m[1]===k?`<mark>${esc(m[2])}</mark>`:esc(m[2])}).join('\n')+'</code>';
+};
+$('edgePick').innerHTML=EDGES.map((e,i)=>`<button data-k="${i+1}" aria-pressed="false">${e}</button>`).join('');
+$('edgePick').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showWire(+b.dataset.k)});
+showWire(1);
+
+/* ---------- Feast ---------- */
+const FEAST={lap:{y:`FileSource(
+    path="s3://feature-data-sets/demographic_features.parquet",
+    s3_endpoint_override="http://127.0.0.1:9100",   # port-forward
+)`,c:'Works on your laptop only. A pipeline pod that reads this registry looks for MinIO inside itself and fails.'},
+clu:{y:`FileSource(
+    path="s3://feature-data-sets/demographic_features.parquet",
+    s3_endpoint_override=
+      "http://minio-service.kubeflow.svc.cluster.local:9000",
+)`,c:'The cluster DNS name of the MinIO service: <service>.<namespace>.svc.cluster.local. Every pod in the cluster can reach it.'}};
+const showFeast=k=>{$('fLap').setAttribute('aria-pressed',k==='lap');$('fClu').setAttribute('aria-pressed',k==='clu');$('feastView').innerHTML='<code>'+esc(FEAST[k].y)+'</code>';$('feastCap').textContent=FEAST[k].c};
+$('fLap').addEventListener('click',()=>showFeast('lap'));$('fClu').addEventListener('click',()=>showFeast('clu'));
+showFeast('lap');
+
+/* ---------- Params ---------- */
+const PARAMS=[
+ ['Connections',[['minio_host','MinIO address, e.g. minio-service.kubeflow:9000'],['access_key / secret_key','MinIO credentials'],['mlflow_host','MLflow tracking URL']]],
+ ['Input',[['entity_df_bucket','Bucket with the user ID file'],['entity_df_filename','The Parquet file of IDs and timestamps']]],
+ ['Features',[['feature_store_bucket_name','Bucket holding feature_store.yaml'],['feature_store_config_file_name','Usually feature_store.yaml'],['feature_list','e.g. demographic:Sex,occupation:Education']]],
+ ['Model',[['model_name','Registered model name in MLflow'],['model_type','sklearn, xgboost or tensorflow'],['model_stage','e.g. Production or Staging']]],
+ ['Output',[['output_bucket','e.g. inference-datasets'],['output_file_name','Name of the predictions file']]]
+];
+$('params').innerHTML=PARAMS.map(g=>`<div><h3>${g[0]}</h3><dl>${g[1].map(p=>`<dt>${esc(p[0])}</dt><dd>${esc(p[1])}</dd>`).join('')}</dl></div>`).join('');
+
+/* ---------- Rules ---------- */
+const RULES=[
+ ['Do one thing','Inference and writing results are separate components, so either can be swapped or reused alone.'],
+ ['Declare inputs and outputs','Every input and output is typed in component.yaml. KFP uses this to pass files and order the steps.'],
+ ['Parameterize, don’t hard-code','Hosts, buckets and model stage are parameters, so the same component runs in dev and prod.'],
+ ['Document it','Describe what it does, its inputs and outputs, and how to use it, so teammates can pick it up.'],
+ ['Payoff: reuse','A shelf of standard components means new pipelines are mostly assembly.'],
+ ['Payoff: teamwork and testing','People can own different components, and a failure points at one small step instead of the whole flow.']
+];
+$('rules').innerHTML=RULES.map(r=>`<div><h3>${r[0]}</h3><p>${r[1]}</p></div>`).join('');
+
+/* ---------- Quiz ---------- */
+const QZ=[
+ {q:'Where does each Kubeflow component run?',o:['In one shared Python process','In its own Kubernetes pod','On the machine that compiled the pipeline'],a:1,w:'Each component gets its own pod from its own image, so every step starts from a clean, isolated environment.'},
+ {q:'Your script needs the file produced by the previous step. Which placeholder goes in component.yaml?',o:['{inputValue: entity_df}','{inputPath: entity_df}','{outputPath: entity_df}'],a:1,w:'inputPath gives your script a local path to an upstream artifact. inputValue would pass text, and outputPath is for files this step creates.'},
+ {q:'How does KFP know that “Get features” must wait for “Read data”?',o:['You list the order in a config file','Steps always run top to bottom in the function','Get features takes fetch_data_task.outputs["data_output"] as an input'],a:2,w:'Passing one task’s output into another creates an edge in the DAG. KFP derives the order from these edges.'},
+ {q:'Why must the Feast features be registered again before the pipeline runs?',o:['The registry points at 127.0.0.1:9100 (the laptop’s port-forward), which doesn’t exist inside a pod','Feast registries expire after a week','Kubeflow can’t read Parquet files'],a:0,w:'The chapter 4 registry used the laptop port-forward. Re-running feast apply as a Kubernetes Job points sources at minio-service.kubeflow.svc.cluster.local.'},
+ {q:'What is the difference between an experiment and a run?',o:['They are the same thing','An experiment groups runs; a run is one execution with specific parameters','A run groups experiments'],a:1,w:'Think of an experiment as a folder and a run as one go of the pipeline inside it.'},
+ {q:'What does the Predicted_Income_Class column actually hold?',o:['A 0 or 1 label','The probability of the high-income class','The model version number'],a:1,w:'The code keeps predict_proba(...)[1], the probability of class 1. Apply a threshold to get a label.'}
+];
+let got={};
+const drawQuiz=()=>{
+ $('quizBox').innerHTML=QZ.map((x,i)=>`<div class="q" id="q${i}"><h3>${i+1}. ${esc(x.q)}</h3><div class="opts">${x.o.map((o,j)=>`<button data-q="${i}" data-o="${j}">${esc(o)}</button>`).join('')}</div><p class="why">${esc(x.w)}</p></div>`).join('');
+ got={};$('score').innerHTML='Score: <span>0</span> / '+QZ.length;
+};
+$('quizBox').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const i=+b.dataset.q,j=+b.dataset.o,box=$('q'+i);
+ if(box.classList.contains('answered'))return;
+ box.classList.add('answered');
+ box.querySelectorAll('button').forEach((x,k)=>{if(k===QZ[i].a)x.classList.add('right');else if(k===j)x.classList.add('wrong')});
+ got[i]=j===QZ[i].a;
+ $('score').innerHTML='Score: <span>'+Object.values(got).filter(Boolean).length+'</span> / '+QZ.length;
+});
+$('quizReset').addEventListener('click',drawQuiz);
+drawQuiz();
+
+/* ---------- Glossary ---------- */
+const GL=[
+ ['Orchestration','Running many steps in the right order, each with the data and compute it needs, automatically.'],
+ ['Kubeflow Pipelines (KFP)','Kubeflow’s orchestrator, plus the kfp Python SDK for defining components and pipelines.'],
+ ['Component','A reusable unit of work: script, container image and component.yaml.'],
+ ['Pod','The Kubernetes unit that runs one component’s container.'],
+ ['Artifact / Dataset','A file passed between steps. KFP stores it (here in MinIO) and hands it on.'],
+ ['DAG','Directed acyclic graph: steps and one-way arrows with no loops. The shape of every pipeline.'],
+ ['Pipeline parameter','A value you set per run, such as model_stage, instead of hard-coding it.'],
+ ['Compile','Turning the @dsl.pipeline function into a YAML file to upload to Kubeflow.'],
+ ['Experiment / Run','A group of runs, and one execution of the pipeline with set parameters.'],
+ ['Kubernetes Job','A pod that runs a command once and stops. Used here for feast apply.']
+];
+$('gloss').innerHTML=GL.map(g=>`<div><dt>${esc(g[0])}</dt><dd>${esc(g[1])}</dd></div>`).join('');
+
+/* ---------- Copy ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(!b)return;const t=$(b.dataset.copy).innerText;navigator.clipboard?.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)}).catch(()=>{b.textContent='Copy failed'})});
+}
+</script>
+</body>
+</html>

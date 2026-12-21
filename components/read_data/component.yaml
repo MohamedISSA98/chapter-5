@@ -22,7 +22,7 @@ outputs:
   description: Output dataset artifact.
 implementation:
   container:
-    image: 'varunmallya/read-minio-data:latest'
+    image: 'medissa44/read-minio-data:latest'
     command:
     - python3
     - /app/src/read_data/read_data.py
